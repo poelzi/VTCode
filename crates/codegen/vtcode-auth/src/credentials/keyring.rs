@@ -110,7 +110,10 @@ fn ensure_native_store() -> keyring_core::Result<()> {
         return Ok(());
     }
 
-    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    #[cfg(all(
+        any(target_os = "linux", target_os = "freebsd"),
+        feature = "dbus-secret"
+    ))]
     let store = dbus_secret_service_keyring_store::Store::new_with_configuration(&std::collections::HashMap::new())?;
 
     #[cfg(target_os = "macos")]
@@ -120,8 +123,10 @@ fn ensure_native_store() -> keyring_core::Result<()> {
     let store = windows_native_keyring_store::Store::new_with_configuration(&std::collections::HashMap::new())?;
 
     #[cfg(not(any(
-        target_os = "linux",
-        target_os = "freebsd",
+        all(
+            any(target_os = "linux", target_os = "freebsd"),
+            feature = "dbus-secret"
+        ),
         target_os = "macos",
         target_os = "windows"
     )))]
@@ -131,6 +136,16 @@ fn ensure_native_store() -> keyring_core::Result<()> {
         ));
     }
 
-    keyring_core::set_default_store(store);
-    Ok(())
+    #[cfg(any(
+        all(
+            any(target_os = "linux", target_os = "freebsd"),
+            feature = "dbus-secret"
+        ),
+        target_os = "macos",
+        target_os = "windows"
+    ))]
+    {
+        keyring_core::set_default_store(store);
+        Ok(())
+    }
 }

@@ -119,7 +119,7 @@ vtcode-ui = { workspace = true }
 vtcode-macros = { workspace = true }
 vtcode-exec-events = { workspace = true }
 vtcode-memory = { workspace = true }
-vtcode-auth = { workspace = true }
+vtcode-auth = { workspace = true, default-features = false }
 vtcode-config = { workspace = true }
 vtcode-utility-tool-specs = { workspace = true }
 vtcode-indexer = { workspace = true }
@@ -183,7 +183,7 @@ name = "migration_test"
 path = "examples/migration_test.rs"
 
 [features]
-default = ["tui"]
+default = ["tui", "dbus-secret"]
 tui = ["dep:crossterm"]
 mock = []
 policies = []
@@ -191,6 +191,7 @@ schema = ["dep:schemars", "vtcode-config/schema", "vtcode-commons/schema"]
 a2a-server = ["http-server", "vtcode-a2a/a2a-server"]
 anthropic-api = ["http-server", "vtcode-llm/anthropic-api"]
 http-server = ["dep:axum", "dep:tower"]
+dbus-secret = ["vtcode-auth/dbus-secret"]
 desktop-notifications = ["dep:notify-rust"]
 sqlite = ["dep:rusqlite"]
 hotpath = ["dep:hotpath"]
