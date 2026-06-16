@@ -80,10 +80,20 @@ fn is_remote_link_target(target: &str) -> bool {
     target.starts_with("http://") || target.starts_with("https://")
 }
 
-fn terminal_table_content_width(indent: &str) -> Option<usize> {
+#[cfg(feature = "tui")]
+fn terminal_width() -> Option<usize> {
     crossterm::terminal::size()
         .ok()
-        .map(|(width, _)| usize::from(width).saturating_sub(UnicodeWidthStr::width(indent)))
+        .map(|(width, _)| usize::from(width))
+}
+
+#[cfg(not(feature = "tui"))]
+fn terminal_width() -> Option<usize> {
+    None
+}
+
+fn terminal_table_content_width(indent: &str) -> Option<usize> {
+    terminal_width().map(|width| width.saturating_sub(UnicodeWidthStr::width(indent)))
 }
 
 fn transcript_table_frame_width(kind: InlineMessageKind, agent_label_frame_width: usize) -> usize {
@@ -440,10 +450,10 @@ impl AnsiRenderer {
             .as_ref()
             .and_then(|sink| {
                 sink.table_max_width_override
-                    .or_else(|| crossterm::terminal::size().ok().map(|(width, _)| usize::from(width)))
+                    .or_else(terminal_width)
                     .or(sink.table_max_width)
             })
-            .or_else(|| crossterm::terminal::size().ok().map(|(width, _)| usize::from(width)));
+            .or_else(terminal_width);
 
         terminal_width.map(|width| width.saturating_sub(indent_width).saturating_sub(frame_width))
     }
@@ -825,11 +835,10 @@ impl AnsiRenderer {
         };
 
         if let Some(sink) = &mut self.sink {
-            // Read terminal width fresh so tables adapt to resizes.
             if sink.table_max_width_override.is_none()
-                && let Ok((w, _)) = crossterm::terminal::size()
+                && let Some(width) = terminal_width()
             {
-                sink.table_max_width = Some(w as usize);
+                sink.table_max_width = Some(width);
             }
             let last_empty =
                 sink.write_markdown(text, indent, base_style, Self::message_kind(style), preserve_code_indentation)?;
@@ -881,11 +890,10 @@ impl AnsiRenderer {
         let base_style = style.style();
         let indent = style.indent();
         if let Some(sink) = &mut self.sink {
-            // Read terminal width fresh so tables adapt to resizes.
             if sink.table_max_width_override.is_none()
-                && let Ok((w, _)) = crossterm::terminal::size()
+                && let Some(width) = terminal_width()
             {
-                sink.table_max_width = Some(w as usize);
+                sink.table_max_width = Some(width);
             }
             let table_max_width = sink.table_content_width(Self::message_kind(style), indent);
             let (prepared, plain_lines, last_empty) =
