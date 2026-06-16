@@ -117,7 +117,76 @@ pub struct ToolsConfig {
     /// eager MCP schemas are the dominant source of token inflation.
     #[serde(default = "default_client_tool_search")]
     pub client_tool_search: bool,
+
+    /// Limits used by the legacy agent-runner loop detector.
+    #[serde(default)]
+    pub loop_detection: LoopDetectionConfig,
 }
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct LoopDetectionConfig {
+    #[serde(default = "default_loop_readonly")]
+    pub max_readonly_tool_calls: usize,
+    #[serde(default = "default_loop_write")]
+    pub max_write_tool_calls: usize,
+    #[serde(default = "default_loop_command")]
+    pub max_command_tool_calls: usize,
+    #[serde(default = "default_loop_other")]
+    pub max_other_tool_calls: usize,
+    #[serde(default = "default_loop_window")]
+    pub detection_window: usize,
+    #[serde(default = "default_loop_hard_multiplier")]
+    pub hard_limit_multiplier: usize,
+    #[serde(default = "default_loop_read_target_calls")]
+    pub read_target_max_calls: usize,
+    #[serde(default = "default_loop_read_target_variants")]
+    pub read_target_max_variants: usize,
+    #[serde(default = "default_loop_navigation_warning")]
+    pub navigation_warning_streak: usize,
+    #[serde(default = "default_loop_navigation_hardstop")]
+    pub navigation_hardstop_streak: usize,
+    #[serde(default = "default_loop_warning_cooldown")]
+    pub warning_cooldown_secs: u64,
+    #[serde(default = "default_loop_oscillation")]
+    pub oscillation_enabled: bool,
+    #[serde(default = "default_loop_repetitive_responses")]
+    pub detect_repetitive_responses: bool,
+}
+
+impl Default for LoopDetectionConfig {
+    fn default() -> Self {
+        Self {
+            max_readonly_tool_calls: default_loop_readonly(),
+            max_write_tool_calls: default_loop_write(),
+            max_command_tool_calls: default_loop_command(),
+            max_other_tool_calls: default_loop_other(),
+            detection_window: default_loop_window(),
+            hard_limit_multiplier: default_loop_hard_multiplier(),
+            read_target_max_calls: default_loop_read_target_calls(),
+            read_target_max_variants: default_loop_read_target_variants(),
+            navigation_warning_streak: default_loop_navigation_warning(),
+            navigation_hardstop_streak: default_loop_navigation_hardstop(),
+            warning_cooldown_secs: default_loop_warning_cooldown(),
+            oscillation_enabled: default_loop_oscillation(),
+            detect_repetitive_responses: default_loop_repetitive_responses(),
+        }
+    }
+}
+
+const fn default_loop_readonly() -> usize { 10 }
+const fn default_loop_write() -> usize { 3 }
+const fn default_loop_command() -> usize { 8 }
+const fn default_loop_other() -> usize { 3 }
+const fn default_loop_window() -> usize { 20 }
+const fn default_loop_hard_multiplier() -> usize { 2 }
+const fn default_loop_read_target_calls() -> usize { 4 }
+const fn default_loop_read_target_variants() -> usize { 3 }
+const fn default_loop_navigation_warning() -> usize { 4 }
+const fn default_loop_navigation_hardstop() -> usize { 7 }
+const fn default_loop_warning_cooldown() -> u64 { 30 }
+const fn default_loop_oscillation() -> bool { true }
+const fn default_loop_repetitive_responses() -> bool { true }
 
 /// External editor integration configuration
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

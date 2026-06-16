@@ -67,6 +67,7 @@ pub struct ToolCallRecord {
 
 #[derive(Debug)]
 pub struct LoopDetector {
+    detection: crate::config::core::LoopDetectionConfig,
     recent_calls: VecDeque<ToolCallRecord>,
     tool_counts: HashMap<String, usize>,
     last_warning: Option<Instant>,
@@ -104,6 +105,7 @@ impl LoopDetector {
     pub fn with_max_repeated_calls(limit: usize) -> Self {
         let normalized_limit = (limit > 1).then_some(limit);
         Self {
+            detection: crate::config::core::LoopDetectionConfig::default(),
             recent_calls: VecDeque::with_capacity(DETECTION_WINDOW),
             tool_counts: HashMap::new(),
             last_warning: None,
@@ -116,6 +118,22 @@ impl LoopDetector {
             is_subagent: false,
             action_hash_window: VecDeque::with_capacity(DETECTION_WINDOW),
         }
+    }
+
+    pub fn apply_loop_detection(&mut self, detection: crate::config::core::LoopDetectionConfig) {
+        self.detection = detection;
+    }
+
+    pub fn detect_repetitive_responses(&self) -> bool {
+        self.detection.detect_repetitive_responses
+    }
+
+    fn disabled_for_orchestrator(&self) -> bool {
+        self.detection.max_other_tool_calls == 0
+            && self.detection.read_target_max_calls == 0
+            && self.detection.navigation_warning_streak == 0
+            && self.detection.navigation_hardstop_streak == 0
+            && !self.detection.oscillation_enabled
     }
 
     /// Configure this detector for subagent use with tighter read-only budgets
@@ -150,6 +168,9 @@ impl LoopDetector {
 
     /// Record a tool call and return a warning or hard-stop message if a loop is detected.
     pub fn record_call(&mut self, tool_name: &str, args: &serde_json::Value) -> Option<String> {
+        if self.disabled_for_orchestrator() {
+            return None;
+        }
         use std::collections::hash_map::DefaultHasher;
         use std::hash::{Hash, Hasher};
 
