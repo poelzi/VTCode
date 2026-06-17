@@ -148,7 +148,8 @@ impl LmStudioProvider {
             anthropic,
             None,
             model_behavior,
-        );
+        )
+        .with_responses_api_disabled();
         (inner, resolved_model)
     }
 
@@ -173,7 +174,8 @@ impl LmStudioProvider {
             http_client,
             base_url,
             timeouts,
-        );
+        )
+        .with_responses_api_disabled();
         Self { inner, model_id: model }
     }
 
