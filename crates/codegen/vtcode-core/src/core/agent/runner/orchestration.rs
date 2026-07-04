@@ -7,7 +7,7 @@ use crate::core::agent::harness_artifacts;
 use crate::core::agent::session::AgentSessionState;
 use crate::core::agent::task::Task;
 use crate::exec::events::HarnessEventKind;
-use crate::llm::provider::{LLMRequest, Message, ToolDefinition};
+use crate::llm::provider::{FinishReason, LLMRequest, Message, ToolDefinition};
 use crate::tools::handlers::TaskTrackerTool;
 use crate::tools::traits::Tool;
 use anyhow::{Context, Result};
@@ -310,23 +310,66 @@ impl AgentRunner {
     where
         T: for<'de> Deserialize<'de>,
     {
+        const MAX_ATTEMPTS: u32 = 6;
+        const MAX_PARSE_ATTEMPTS: u32 = 3;
+        const MAX_BACKOFF: std::time::Duration = std::time::Duration::from_secs(30);
+        const MAX_TOKENS: u32 = 16_384;
+
         let model = self.get_selected_model();
-        let response = self
-            .provider_client
-            .generate(LLMRequest {
-                messages: std::sync::Arc::new(vec![Message::user(user_prompt)]),
-                system_prompt: Some(std::sync::Arc::from(system_prompt)),
-                tools: Some(std::sync::Arc::new(Vec::<ToolDefinition>::new())),
-                model,
-                stream: false,
-                temperature: Some(temperature),
-                max_tokens: Some(max_tokens),
-                ..Default::default()
-            })
-            .await
-            .context(request_label)?;
-        let content = response.content.unwrap_or_default();
-        parse_json_response::<T>(content.as_str()).context(parse_label)
+        let mut provider_attempts = 0;
+        let mut parse_attempts = 0;
+        let mut prompt = user_prompt;
+        let mut max_tokens = max_tokens;
+
+        loop {
+            let response = match self
+                .provider_client
+                .generate(LLMRequest {
+                    messages: std::sync::Arc::new(vec![Message::user(prompt.clone())]),
+                    system_prompt: Some(std::sync::Arc::from(system_prompt)),
+                    tools: Some(std::sync::Arc::new(Vec::<ToolDefinition>::new())),
+                    model: model.clone(),
+                    stream: false,
+                    temperature: Some(temperature),
+                    max_tokens: Some(max_tokens),
+                    ..Default::default()
+                })
+                .await
+            {
+                Ok(response) => response,
+                Err(error) => {
+                    let error = anyhow::Error::from(error);
+                    provider_attempts += 1;
+                    if provider_attempts >= MAX_ATTEMPTS
+                        || !crate::core::orchestrator_retry::is_retryable_error(&error)
+                    {
+                        return Err(error.context(request_label));
+                    }
+                    let backoff = std::time::Duration::from_secs(1_u64 << provider_attempts.min(5)).min(MAX_BACKOFF);
+                    tracing::warn!(attempt = provider_attempts, backoff_secs = backoff.as_secs(), error = %error, "{request_label}: retrying transient provider failure");
+                    tokio::time::sleep(backoff).await;
+                    continue;
+                }
+            };
+
+            let truncated = matches!(response.finish_reason, FinishReason::Length);
+            let content = response.content.unwrap_or_default();
+            match parse_json_response::<T>(content.as_str()) {
+                Ok(parsed) => return Ok(parsed),
+                Err(error) => {
+                    parse_attempts += 1;
+                    if parse_attempts >= MAX_PARSE_ATTEMPTS {
+                        return Err(error.context(parse_label));
+                    }
+                    if truncated {
+                        max_tokens = max_tokens.saturating_mul(2).min(MAX_TOKENS);
+                    } else if parse_attempts == 1 {
+                        prompt.push_str("\n\nReturn only a strict JSON object, without prose or code fences.");
+                    }
+                    tracing::warn!(parse_attempts, truncated, max_tokens, error = %error, "{parse_label}: retrying malformed JSON response");
+                }
+            }
+        }
     }
 
     async fn request_planner_response(&mut self, task: &Task) -> Result<PlannerResponse> {
