@@ -40,6 +40,9 @@ fn find_cargo_lock() -> Option<PathBuf> {
 }
 
 fn crossterm_is_path_patched(lock: &str) -> bool {
+    if lock.contains("source = ") {
+        return false;
+    }
     let mut in_crossterm_package = false;
     let mut saw_crossterm_package = false;
     for line in lock.lines() {
