@@ -119,7 +119,7 @@ vtcode-ui = { workspace = true }
 vtcode-macros = { workspace = true }
 vtcode-exec-events = { workspace = true }
 vtcode-memory = { workspace = true }
-vtcode-auth = { workspace = true, default-features = false }
+vtcode-auth = { workspace = true }
 vtcode-config = { workspace = true }
 vtcode-utility-tool-specs = { workspace = true }
 vtcode-indexer = { workspace = true }

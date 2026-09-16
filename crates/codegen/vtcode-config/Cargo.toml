@@ -33,7 +33,7 @@ toml_edit = "0.25.12"
 tracing = { workspace = true }
 url = { workspace = true }
 vtcode-commons = { workspace = true }
-vtcode-auth = { workspace = true, default-features = false }
+vtcode-auth = { workspace = true }
 dotenvy = { workspace = true }
 tempfile = { workspace = true }
 schemars = { workspace = true, optional = true, features = ["indexmap2"] }

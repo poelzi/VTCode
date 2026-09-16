@@ -113,7 +113,7 @@ axum = { version = "0.8", features = ["ws"] }
 vtcode-commons = { path = "crates/common/vtcode-commons", version = "0.162.4" }
 vtcode-diff = { path = "crates/common/vtcode-diff", version = "0.162.4" }
 vtcode-acp = { path = "crates/codegen/vtcode-acp", version = "0.162.4" }
-vtcode-auth = { path = "crates/codegen/vtcode-auth", version = "0.162.4" }
+vtcode-auth = { path = "crates/codegen/vtcode-auth", version = "0.162.4", default-features = false }
 vtcode-config = { path = "crates/codegen/vtcode-config", version = "0.162.4" }
 vtcode-core = { path = "crates/codegen/vtcode-core", version = "0.162.4" }
 vtcode-ui = { path = "crates/codegen/vtcode-ui", version = "0.162.4" }

@@ -38,6 +38,20 @@ impl Default for HostSessionDefaults {
     }
 }
 
+impl HostSessionDefaults {
+    #[must_use]
+    pub fn with_surface_preference(mut self, surface_preference: SessionSurface) -> Self {
+        self.surface_preference = surface_preference;
+        self
+    }
+
+    #[must_use]
+    pub fn with_inline_rows(mut self, inline_rows: u16) -> Self {
+        self.inline_rows = inline_rows;
+        self
+    }
+}
+
 /// Full host adapter contract for embedding `vtcode-ui` in other apps.
 pub trait HostAdapter: WorkspaceInfoProvider + NotificationProvider + ThemeProvider {
     /// Provide host-specific defaults for TUI session startup.
