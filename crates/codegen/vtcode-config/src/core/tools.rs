@@ -332,6 +332,7 @@ impl Default for ToolsConfig {
             editor: EditorToolConfig::default(),
             loop_thresholds: IndexMap::new(),
             client_tool_search: default_client_tool_search(),
+            loop_detection: LoopDetectionConfig::default(),
         }
     }
 }
