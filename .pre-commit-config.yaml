@@ -1,1 +1,19 @@
-/nix/store/4n7izjapq8ncwk7wiq4xyvi8gnzrgqiy-pre-commit-config.json
+# Pre-commit gates for VTCode.
+#
+# This file used to be a symlink into another machine's /nix/store, so the
+# hook could not run at all ("No .pre-commit-config.yaml file was found").
+# It now declares the repo's fast formatting gate as local hooks, which need
+# no external repo clones and run with the ambient cargo toolchain.
+#
+# Clippy is intentionally NOT a hook here: with a newer toolchain than the
+# pinned 1.88 (see rust-toolchain.toml) it reports hundreds of pre-existing
+# errors repo-wide; CI remains the clippy gate.
+repos:
+  - repo: local
+    hooks:
+      - id: rustfmt
+        name: rustfmt (cargo fmt --check)
+        entry: cargo fmt --all -- --check
+        language: system
+        types: [rust]
+        pass_filenames: false
