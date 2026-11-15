@@ -190,6 +190,7 @@ struct RateLimiterState {
     calls_per_minute: std::collections::VecDeque<Instant>,
     current_turn_count: usize,
     session_count: usize,
+    exempt_tools: HashSet<String>,
 }
 
 /// Unified Safety Gateway
@@ -468,6 +469,16 @@ impl SafetyGateway {
         config.max_per_session = max_per_session;
     }
 
+    /// Replace the set of exact tool names exempt from turn and session counts.
+    ///
+    /// Names must match those passed to the gateway exactly. MCP registrations use
+    /// `mcp::<provider>::<tool>` and may also be called via their sanitized
+    /// `mcp__<provider>__<tool>` alias; configure each form used by the caller.
+    /// Exempt calls remain subject to rate limits and all other checks.
+    pub fn set_exempt_tools(&self, tools: impl IntoIterator<Item = String>) {
+        self.rate_state.lock().exempt_tools = tools.into_iter().collect();
+    }
+
     /// Update rate-limiter thresholds.
     pub fn set_rate_limits(
         &self,
@@ -568,7 +579,7 @@ impl SafetyGateway {
             "SafetyGateway: checking safety"
         );
 
-        if let Err(err) = self.check_rate_limits() {
+        if let Err(err) = self.check_rate_limits(tool_name) {
             tracing::warn!(
                 invocation_id = %inv_id,
                 error = %err,
@@ -626,9 +637,10 @@ impl SafetyGateway {
 
         let now = Instant::now();
         let mut state = self.rate_state.lock();
-        match self.check_rate_limits_locked(&mut state, now) {
+        let exempt = state.exempt_tools.contains(tool_name);
+        match self.check_rate_limits_locked(&mut state, now, exempt) {
             Ok(()) => {
-                self.record_execution_locked(&mut state, now);
+                self.record_execution_locked(&mut state, now, exempt);
                 SafetyCheckResult {
                     decision,
                     retry_after: None,
@@ -747,22 +759,24 @@ impl SafetyGateway {
         SafetyDecision::Allow
     }
 
-    /// Record that a tool call was executed (for rate limiting)
+    /// Record an unnamed, non-exempt tool call (for rate limiting).
     pub fn record_execution(&self) {
         let mut state = self.rate_state.lock();
-        self.record_execution_locked(&mut state, Instant::now());
+        self.record_execution_locked(&mut state, Instant::now(), false);
     }
 
     /// Check rate limits without recording
-    fn check_rate_limits(&self) -> Result<(), SafetyError> {
+    fn check_rate_limits(&self, tool_name: &str) -> Result<(), SafetyError> {
         let mut state = self.rate_state.lock();
-        self.check_rate_limits_locked(&mut state, Instant::now())
+        let exempt = state.exempt_tools.contains(tool_name);
+        self.check_rate_limits_locked(&mut state, Instant::now(), exempt)
     }
 
     fn check_rate_limits_locked(
         &self,
         state: &mut RateLimiterState,
         now: Instant,
+        exempt: bool,
     ) -> Result<(), SafetyError> {
         let config = self.config.read();
         self.prune_rate_windows(state, now);
@@ -787,13 +801,13 @@ impl SafetyGateway {
             }
         }
 
-        if state.current_turn_count >= config.max_per_turn {
+        if !exempt && state.current_turn_count >= config.max_per_turn {
             return Err(SafetyError::TurnLimitReached {
                 max: config.max_per_turn,
             });
         }
 
-        if state.session_count >= config.max_per_session {
+        if !exempt && state.session_count >= config.max_per_session {
             return Err(SafetyError::SessionLimitReached {
                 max: config.max_per_session,
             });
@@ -802,9 +816,11 @@ impl SafetyGateway {
         Ok(())
     }
 
-    fn record_execution_locked(&self, state: &mut RateLimiterState, now: Instant) {
-        state.current_turn_count = state.current_turn_count.saturating_add(1);
-        state.session_count = state.session_count.saturating_add(1);
+    fn record_execution_locked(&self, state: &mut RateLimiterState, now: Instant, exempt: bool) {
+        if !exempt {
+            state.current_turn_count = state.current_turn_count.saturating_add(1);
+            state.session_count = state.session_count.saturating_add(1);
+        }
         state.calls_per_second.push_back(now);
         state.calls_per_minute.push_back(now);
     }
@@ -1191,6 +1207,112 @@ mod tests {
         assert!(third.retry_after.is_some());
         assert!(matches!(
             third.violation,
+            Some(SafetyError::RateLimitExceeded { .. })
+        ));
+    }
+
+    #[tokio::test]
+    async fn test_exempt_tools_skip_only_count_limits() {
+        let gateway = SafetyGateway::new();
+        gateway.set_rate_limit_enforcement(false);
+        gateway.set_limits(1, 1);
+        gateway.set_exempt_tools(["mcp::server::control".to_string()]);
+        // Unknown MCP tool names require approval by default; preapprove so the
+        // decision is Allow and the test isolates the count-limit behavior.
+        gateway.preapprove("mcp::server::control");
+        let ctx = make_ctx();
+        let args = serde_json::json!({});
+
+        assert!(
+            gateway
+                .check_and_record(&ctx, "mcp::server::control", &args)
+                .await
+                .decision
+                .is_allowed()
+        );
+        assert_eq!(gateway.get_stats().turn_count, 0);
+        assert_eq!(gateway.get_stats().session_count, 0);
+        assert!(
+            gateway
+                .check_and_record(&ctx, "read_file", &args)
+                .await
+                .decision
+                .is_allowed()
+        );
+        assert!(
+            gateway
+                .check_safety(&ctx, "mcp::server::control", &args)
+                .await
+                .is_allowed()
+        );
+        assert!(
+            gateway
+                .check_and_record(&ctx, "mcp::server::control", &args)
+                .await
+                .decision
+                .is_allowed()
+        );
+        assert!(matches!(
+            gateway
+                .check_and_record(&ctx, "read_file", &args)
+                .await
+                .violation,
+            Some(SafetyError::TurnLimitReached { .. })
+        ));
+        assert_eq!(gateway.get_stats().turn_count, 1);
+        assert_eq!(gateway.get_stats().session_count, 1);
+        gateway.start_turn();
+        assert!(matches!(
+            gateway
+                .check_and_record(&ctx, "read_file", &args)
+                .await
+                .violation,
+            Some(SafetyError::SessionLimitReached { .. })
+        ));
+        assert!(
+            gateway
+                .check_and_record(&ctx, "mcp::server::control", &args)
+                .await
+                .decision
+                .is_allowed()
+        );
+    }
+
+    #[tokio::test]
+    async fn test_exempt_tools_still_obey_other_checks() {
+        let mut commands_config = CommandsConfig::default();
+        commands_config.deny_list.push("rm".to_string());
+        let gateway = SafetyGateway::new().with_commands_config(&commands_config);
+        gateway.set_exempt_tools([
+            "shell".to_string(),
+            "delete_file".to_string(),
+            "read_file".to_string(),
+        ]);
+        gateway.set_rate_limits(1, None);
+        let ctx = make_ctx();
+        assert!(
+            gateway
+                .check_and_record(&ctx, "shell", &serde_json::json!({"command": "rm -rf /"}))
+                .await
+                .decision
+                .is_denied()
+        );
+        assert!(
+            gateway
+                .check_and_record(
+                    &ctx,
+                    "delete_file",
+                    &serde_json::json!({"path": "/tmp/test"})
+                )
+                .await
+                .decision
+                .needs_approval()
+        );
+        assert!(matches!(
+            gateway
+                .check_and_record(&ctx, "read_file", &serde_json::json!({}))
+                .await
+                .violation,
             Some(SafetyError::RateLimitExceeded { .. })
         ));
     }
