@@ -35,6 +35,7 @@ async fn test_agent_steering_stop() -> Result<()> {
         RunnerSettings {
             reasoning_effort: Some(ReasoningEffortLevel::Medium),
             verbosity: None,
+            state_dir: None,
         },
         Some(steering_rx),
     )

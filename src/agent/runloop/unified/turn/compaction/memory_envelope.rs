@@ -167,8 +167,8 @@ fn build_session_memory_envelope(
 ) -> SessionMemoryEnvelope {
     let pe = prior_envelope;
     let spec_summary =
-        read_spec_summary(workspace_root).or_else(|| pe.and_then(|e| e.spec_summary.clone()));
-    let evaluation_summary = read_evaluation_summary(workspace_root)
+        read_spec_summary(workspace_root, None).or_else(|| pe.and_then(|e| e.spec_summary.clone()));
+    let evaluation_summary = read_evaluation_summary(workspace_root, None)
         .or_else(|| pe.and_then(|e| e.evaluation_summary.clone()));
     let merge = |prior: &[String], updates: &[String]| {
         merge_recent_strings(prior, updates, MEMORY_LIST_LIMIT)

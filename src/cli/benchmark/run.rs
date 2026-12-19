@@ -75,6 +75,7 @@ pub async fn handle_benchmark_command(
         RunnerSettings {
             reasoning_effort: Some(config.reasoning_effort),
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),

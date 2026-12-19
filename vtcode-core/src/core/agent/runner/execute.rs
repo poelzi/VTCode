@@ -1175,9 +1175,11 @@ impl AgentRunner {
             }
 
             if runtime.state.outcome.is_hard_block() || should_write_blocked_handoff {
-                let relevant_paths = existing_harness_artifact_paths(&self._workspace);
+                let relevant_paths =
+                    existing_harness_artifact_paths(&self._workspace, self.state_dir.as_deref());
                 match write_blocked_handoff(
                     &self._workspace,
+                    self.state_dir.as_deref(),
                     &self.session_id,
                     runtime.state.outcome.code(),
                     &runtime.state.outcome.description(),

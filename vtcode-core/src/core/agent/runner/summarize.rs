@@ -65,9 +65,10 @@ impl AgentRunner {
         } else {
             base_summary
         };
-        let spec_summary = read_spec_summary(&self._workspace);
-        let contract_summary = read_contract_summary(&self._workspace);
-        let evaluation_summary = read_evaluation_summary(&self._workspace);
+        let spec_summary = read_spec_summary(&self._workspace, self.state_dir.as_deref());
+        let contract_summary = read_contract_summary(&self._workspace, self.state_dir.as_deref());
+        let evaluation_summary =
+            read_evaluation_summary(&self._workspace, self.state_dir.as_deref());
         let summary = {
             let mut enriched = summary;
             // Spec is appended after a blank line; the contract and evaluation

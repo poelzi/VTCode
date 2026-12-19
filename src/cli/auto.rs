@@ -99,6 +99,7 @@ pub async fn handle_auto_task_command(
         RunnerSettings {
             reasoning_effort: Some(run_config.reasoning_effort),
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),

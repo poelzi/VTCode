@@ -143,6 +143,7 @@ pub(super) async fn handle_exec_command_impl(
         RunnerSettings {
             reasoning_effort: Some(run_config.reasoning_effort),
             verbosity: None,
+            state_dir: None,
         },
         None,
         thread_bootstrap,

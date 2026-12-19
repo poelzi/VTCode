@@ -72,12 +72,13 @@ pub(crate) async fn apply_turn_outcome(
             }
             match write_blocked_handoff(
                 ctx.workspace,
+                None,
                 ctx.session_id,
                 "blocked",
                 reason
                     .as_deref()
                     .unwrap_or("Turn blocked due to repeated failing behavior."),
-                &existing_harness_artifact_paths(ctx.workspace),
+                &existing_harness_artifact_paths(ctx.workspace, None),
             ) {
                 Ok(artifacts) => {
                     for path in [&artifacts.current_path, &artifacts.archive_path] {

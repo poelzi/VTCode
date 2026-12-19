@@ -17,6 +17,11 @@ pub struct RunnerSettings {
     pub reasoning_effort: Option<ReasoningEffortLevel>,
     /// Verbosity level for output text
     pub verbosity: Option<VerbosityLevel>,
+    /// Optional directory that roots harness-internal state (the
+    /// `.vtcode/tasks` artifacts) instead of the workspace, so embedding
+    /// hosts can keep the workspace read-only. `None` keeps the historical
+    /// layout below the workspace.
+    pub state_dir: Option<PathBuf>,
 }
 
 use crate::core::agent::types::AgentType;
@@ -82,6 +87,9 @@ pub struct AgentRunner {
     bootstrap_messages: Vec<crate::llm::provider::Message>,
     /// Workspace path
     _workspace: PathBuf,
+    /// Optional root for harness-internal state, overriding the workspace
+    /// for `.vtcode/tasks` artifacts.
+    state_dir: Option<PathBuf>,
     /// Frozen session-scoped configuration snapshot
     session_config: Arc<ResolvedSessionConfig>,
     /// Model identifier
@@ -356,6 +364,7 @@ impl AgentRunner {
             session_id,
             bootstrap_messages,
             _workspace: workspace,
+            state_dir: settings.state_dir,
             session_config,
             model: model.to_string(),
             _api_key: api_key,

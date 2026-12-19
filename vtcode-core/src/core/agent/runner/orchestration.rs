@@ -292,15 +292,24 @@ impl AgentRunner {
             .spec_markdown
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| self.fallback_spec_markdown(task));
-        let spec_path = harness_artifacts::write_spec(&self._workspace, &spec_markdown).await?;
+        let spec_path = harness_artifacts::write_spec(
+            &self._workspace,
+            self.state_dir.as_deref(),
+            &spec_markdown,
+        )
+        .await?;
 
         let tracker_items = self.build_planner_tracker_items(task, planner_response.items);
         let contract_markdown = planner_response
             .contract_markdown
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| self.render_contract_markdown(task, &tracker_items));
-        let contract_path =
-            harness_artifacts::write_contract(&self._workspace, &contract_markdown).await?;
+        let contract_path = harness_artifacts::write_contract(
+            &self._workspace,
+            self.state_dir.as_deref(),
+            &contract_markdown,
+        )
+        .await?;
         let tracker_title = planner_response
             .task_title
             .filter(|value| !value.trim().is_empty())
@@ -318,7 +327,8 @@ impl AgentRunner {
             .await
             .context("seed planner task tracker")?;
 
-        let tracker_path = harness_artifacts::current_task_path(&self._workspace);
+        let tracker_path =
+            harness_artifacts::current_task_path(&self._workspace, self.state_dir.as_deref());
         event_recorder.harness_event(
             HarnessEventKind::PlanningCompleted,
             Some(format!(
@@ -376,6 +386,7 @@ impl AgentRunner {
         let passed = evaluator.passed();
         let evaluation_path = harness_artifacts::write_evaluation(
             &self._workspace,
+            self.state_dir.as_deref(),
             &self.render_evaluation(&evaluator),
         )
         .await?;
@@ -392,7 +403,8 @@ impl AgentRunner {
         evaluation: &EvaluationArtifacts,
         revision_round: usize,
     ) -> String {
-        let tracker_path = harness_artifacts::current_task_path(&self._workspace);
+        let tracker_path =
+            harness_artifacts::current_task_path(&self._workspace, self.state_dir.as_deref());
         format!(
             "Evaluator rejected the candidate implementation in round {}. Fix the reported issues, update `{}`, and try again.\n\nLatest evaluation summary:\n{}\n\nEvaluation artifact: {}",
             revision_round,
@@ -672,18 +684,24 @@ impl AgentRunner {
         session_state: &AgentSessionState,
         verification_results: &[VerificationResult],
     ) -> Result<EvaluatorResponse> {
-        let spec_content =
-            tokio::fs::read_to_string(harness_artifacts::current_spec_path(&self._workspace))
-                .await
-                .unwrap_or_default();
-        let contract_content =
-            tokio::fs::read_to_string(harness_artifacts::current_contract_path(&self._workspace))
-                .await
-                .unwrap_or_default();
-        let tracker_content =
-            tokio::fs::read_to_string(harness_artifacts::current_task_path(&self._workspace))
-                .await
-                .unwrap_or_default();
+        let spec_content = tokio::fs::read_to_string(harness_artifacts::current_spec_path(
+            &self._workspace,
+            self.state_dir.as_deref(),
+        ))
+        .await
+        .unwrap_or_default();
+        let contract_content = tokio::fs::read_to_string(harness_artifacts::current_contract_path(
+            &self._workspace,
+            self.state_dir.as_deref(),
+        ))
+        .await
+        .unwrap_or_default();
+        let tracker_content = tokio::fs::read_to_string(harness_artifacts::current_task_path(
+            &self._workspace,
+            self.state_dir.as_deref(),
+        ))
+        .await
+        .unwrap_or_default();
         let changed_files =
             load_changed_file_snapshots(&self._workspace, &session_state.modified_files).await;
         let verification_summary = format_verification_results(verification_results);

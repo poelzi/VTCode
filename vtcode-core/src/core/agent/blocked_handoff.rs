@@ -17,14 +17,20 @@ pub struct BlockedHandoffArtifacts {
     pub archive_path: PathBuf,
 }
 
+/// Write the blocked-handoff artifacts.
+///
+/// When `state_dir` is `Some`, harness state is rooted there instead of
+/// below the workspace, so embedding hosts can keep the workspace read-only.
+/// When `None`, artifacts stay at `<workspace>/.vtcode/tasks` as before.
 pub fn write_blocked_handoff(
     workspace: &Path,
+    state_dir: Option<&Path>,
     session_id: &str,
     outcome_code: &str,
     blocker_summary: &str,
     relevant_paths: &[PathBuf],
 ) -> Result<BlockedHandoffArtifacts> {
-    let tasks_dir = workspace.join(TASKS_DIR);
+    let tasks_dir = state_dir.unwrap_or(workspace).join(TASKS_DIR);
     let blockers_dir = tasks_dir.join(BLOCKERS_DIR);
     fs::create_dir_all(&blockers_dir)
         .with_context(|| format!("failed to create blockers dir {}", blockers_dir.display()))?;
@@ -122,6 +128,7 @@ mod tests {
 
         let artifacts = write_blocked_handoff(
             temp.path(),
+            None,
             "session-123",
             "loop_detected",
             "Execution stalled on a loop.",
@@ -139,5 +146,75 @@ mod tests {
         assert!(current.contains("# Current Task"));
         assert!(current.contains("vtcode --resume session-123"));
         assert!(current.contains("src/lib.rs"));
+    }
+
+    #[test]
+    fn default_handoff_paths_stay_under_workspace() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let workspace = temp.path();
+
+        let artifacts = write_blocked_handoff(
+            workspace,
+            None,
+            "session-default",
+            "loop_detected",
+            "Execution stalled on a loop.",
+            &[],
+        )
+        .expect("write handoff");
+
+        let tasks_dir = workspace.join(".vtcode/tasks");
+        assert_eq!(artifacts.current_path, tasks_dir.join("current_blocked.md"));
+        assert!(
+            artifacts
+                .archive_path
+                .starts_with(tasks_dir.join("blockers"))
+        );
+        assert!(tasks_dir.join("current_blocked.md").exists());
+    }
+
+    #[test]
+    fn state_dir_override_writes_outside_read_only_workspace() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let workspace = temp.path().join("workspace");
+        fs::create_dir_all(&workspace).expect("workspace");
+        let state_dir = temp.path().join("state");
+
+        // A read-only workspace fails any write that still targets it.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&workspace, fs::Permissions::from_mode(0o555))
+                .expect("make workspace read-only");
+        }
+
+        let artifacts = write_blocked_handoff(
+            &workspace,
+            Some(state_dir.as_path()),
+            "session-override",
+            "loop_detected",
+            "Execution stalled outside the workspace.",
+            &[],
+        )
+        .expect("write handoff");
+
+        // Restore write permission so the tempdir can be cleaned up.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&workspace, fs::Permissions::from_mode(0o755))
+                .expect("restore workspace permissions");
+        }
+
+        let tasks_dir = state_dir.join(".vtcode/tasks");
+        assert_eq!(artifacts.current_path, tasks_dir.join("current_blocked.md"));
+        assert!(
+            artifacts
+                .archive_path
+                .starts_with(tasks_dir.join("blockers"))
+        );
+        let current = fs::read_to_string(&artifacts.current_path).expect("current handoff");
+        assert!(current.contains("session_id: session-override"));
+        assert!(!workspace.join(".vtcode").exists());
     }
 }

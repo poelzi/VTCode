@@ -1717,6 +1717,7 @@ impl SubagentController {
             RunnerSettings {
                 reasoning_effort: Some(child_reasoning_effort),
                 verbosity: None,
+                state_dir: None,
             },
             None,
             bootstrap,

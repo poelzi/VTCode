@@ -184,6 +184,7 @@ async fn full_auto_allowlist_hides_tools_from_exposure() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -228,6 +229,7 @@ async fn runner_uses_public_tool_resolution_for_validation() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -254,6 +256,7 @@ async fn build_universal_tools_matches_registry_agent_runner_snapshot() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -322,6 +325,7 @@ async fn build_universal_tools_uses_override_when_present() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -355,6 +359,7 @@ async fn active_primary_agent_policy_filters_provider_exposure_and_execution() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -408,6 +413,7 @@ async fn explicit_tool_policy_deny_filters_runtime_state_and_allowed_tools() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -454,6 +460,7 @@ async fn category_read_deny_filters_advertised_active_tools() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -485,6 +492,7 @@ async fn category_bash_deny_filters_advertised_active_tools_and_allowed_tools() 
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -522,6 +530,7 @@ async fn category_edit_deny_filters_advertised_file_tool_conservatively() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -553,6 +562,7 @@ async fn category_write_deny_filters_advertised_file_tool_conservatively() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -584,6 +594,7 @@ async fn webfetch_domain_deny_filters_representative_unified_search_tool() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -613,6 +624,7 @@ async fn planning_mode_filters_provider_facing_mutating_tools() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -644,6 +656,7 @@ async fn active_primary_agent_policy_filters_provider_snapshot_to_allowed_tools(
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -687,6 +700,7 @@ async fn normalize_tool_args_applies_transform_after_defaults() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -731,6 +745,7 @@ async fn new_with_preloaded_config_uses_override_snapshot() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -762,6 +777,7 @@ async fn core_agent_config_normalizes_api_key_env_and_checkpoint_dir() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -797,6 +813,7 @@ async fn runner_uses_configured_provider_for_huggingface_repo_models() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -821,6 +838,7 @@ async fn review_tool_allowlist_excludes_mutating_and_plan_only_tools() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -854,6 +872,7 @@ async fn review_tool_allowlist_expands_wildcard_read_only() {
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),
@@ -1072,6 +1091,7 @@ async fn make_runner(temp: &TempDir, vt_cfg: VTCodeConfig, session_id: &str) -> 
         RunnerSettings {
             reasoning_effort: None,
             verbosity: None,
+            state_dir: None,
         },
         None,
         ThreadBootstrap::new(None),

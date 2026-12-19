@@ -161,7 +161,7 @@ fn memory_envelope_file_matches_session(name: &str, session_id: &str) -> bool {
 }
 
 pub(super) fn read_task_tracker_snapshot(workspace_root: &Path) -> TaskTrackerSnapshot {
-    let tracker_path = current_task_path(workspace_root);
+    let tracker_path = current_task_path(workspace_root, None);
     let Ok(content) = fs::read_to_string(&tracker_path) else {
         return TaskTrackerSnapshot::default();
     };
