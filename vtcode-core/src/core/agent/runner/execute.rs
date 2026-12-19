@@ -508,6 +508,7 @@ impl AgentRunner {
 
             let mut continuation_controller = ContinuationController::new(
                 self._workspace.clone(),
+                self.state_dir.clone(),
                 self.tool_registry.planning_workflow_state(),
                 self.config().agent.harness.continuation_policy.clone(),
                 full_auto_active,

@@ -69,6 +69,7 @@ pub(super) struct ContinuationController {
 impl ContinuationController {
     pub(super) fn new(
         workspace_root: PathBuf,
+        state_root: Option<PathBuf>,
         planning_workflow_state: PlanningWorkflowState,
         continuation_policy: ContinuationPolicy,
         full_auto_active: bool,
@@ -76,8 +77,12 @@ impl ContinuationController {
         review_like: bool,
     ) -> Self {
         let inferred_verify_commands = infer_default_verify_commands(workspace_root.as_path());
+        // The task tracker is harness-internal state: root it at `state_root`
+        // when provided so embedding hosts can keep the workspace read-only.
+        // `workspace_root` still drives the inferred verify commands.
+        let tracker_root = state_root.unwrap_or(workspace_root);
         Self {
-            tracker_tool: TaskTrackerTool::new(workspace_root, planning_workflow_state),
+            tracker_tool: TaskTrackerTool::new(tracker_root, planning_workflow_state),
             continuation_policy,
             full_auto_active,
             planning_active,
@@ -465,6 +470,7 @@ mod tests {
     ) -> ContinuationController {
         ContinuationController::new(
             temp.path().to_path_buf(),
+            None,
             PlanningWorkflowState::new(temp.path().to_path_buf()),
             continuation_policy,
             full_auto_enabled,
@@ -584,5 +590,74 @@ mod tests {
             assessment,
             CompletionAssessment::SkipAccept { .. }
         ));
+    }
+
+    #[tokio::test]
+    async fn prepare_tracker_stays_below_workspace_by_default() {
+        let temp = TempDir::new().expect("tempdir");
+        let mut controller = make_controller(&temp, ContinuationPolicy::ExecOnly, false);
+
+        controller.prepare(&sample_task()).await.expect("prepare");
+
+        let tracker = temp
+            .path()
+            .join(".vtcode")
+            .join("tasks")
+            .join("current_task.md");
+        assert!(
+            tracker.exists(),
+            "default tracker must stay below the workspace: {}",
+            tracker.display()
+        );
+    }
+
+    #[tokio::test]
+    async fn prepare_tracker_lands_under_state_dir_when_workspace_read_only() {
+        let temp = TempDir::new().expect("tempdir");
+        let workspace = temp.path().join("workspace");
+        std::fs::create_dir(&workspace).expect("workspace dir");
+        let state_dir = temp.path().join("state");
+
+        // A read-only workspace fails any write that still targets it.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&workspace, std::fs::Permissions::from_mode(0o555))
+                .expect("make workspace read-only");
+        }
+
+        let mut controller = ContinuationController::new(
+            workspace.clone(),
+            Some(state_dir.clone()),
+            PlanningWorkflowState::new(workspace.clone()),
+            ContinuationPolicy::ExecOnly,
+            true,
+            false,
+            false,
+        );
+        controller.prepare(&sample_task()).await.expect("prepare");
+
+        let tracker = state_dir
+            .join(".vtcode")
+            .join("tasks")
+            .join("current_task.md");
+        assert!(
+            tracker.exists(),
+            "tracker must live under state_dir: {}",
+            tracker.display()
+        );
+
+        // Restore write permission so the tempdir can be cleaned up.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&workspace, std::fs::Permissions::from_mode(0o755))
+                .expect("restore workspace permissions");
+        }
+
+        assert!(
+            !workspace.join(".vtcode").exists(),
+            "nothing must be created below the workspace"
+        );
     }
 }

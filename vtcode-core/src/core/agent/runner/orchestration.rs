@@ -314,8 +314,13 @@ impl AgentRunner {
             .task_title
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| task.title.clone());
+        // The seeded tracker is harness-internal state: root it at state_dir
+        // when provided so nothing is written below the (possibly read-only)
+        // workspace.
         let tracker_tool = TaskTrackerTool::new(
-            self._workspace.clone(),
+            self.state_dir
+                .clone()
+                .unwrap_or_else(|| self._workspace.clone()),
             self.tool_registry.planning_workflow_state(),
         );
         tracker_tool
